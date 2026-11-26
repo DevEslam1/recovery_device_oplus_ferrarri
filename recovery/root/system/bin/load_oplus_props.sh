@@ -28,8 +28,10 @@ case $oplus_project in
         resetprop ro.twrp.target.devices CPH2381,OP535DL1,CPH2409
         resetprop vendor.usb.product_string "OnePlus Nord CE 2 Lite 5G"
         ;;
-    "21631"|"216AC")
+    "21631"|"216AC"|"216ac"|"136876")
         resetprop ro.product.device RED8ACL1
+        resetprop ro.product.model RMX3301
+        resetprop ro.twrp.target.devices RMX3301,RMX3300,RED8ACL1,RE5473,ferrarri
         resetprop vendor.usb.product_string "realme GT 2 Pro"
         ;; 
     "21643"|"21644"|"21695")
