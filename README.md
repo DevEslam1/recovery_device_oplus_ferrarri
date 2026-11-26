@@ -54,6 +54,18 @@ fastboot flash recovery_b OrangeFox-R12.1_A17_ColorOS-ferrarri.img
 fastboot reboot recovery
 ```
 
+### Using Format FRP
+1. In OrangeFox, open the **Wipe** menu.
+2. Select the **Format FRP** tab and swipe to confirm.
+3. This wipes `/frp` (removing Factory Reset Protection / Google account lock) without touching `/data` or your installed ROM.
+
+---
+
+## Donate
+
+If this project helped you, consider supporting development:  
+**PayPal:** [paypal.me/smsmlord33](https://paypal.me/smsmlord33)
+
 ---
 
 ## Rebuilding from the Base Image
