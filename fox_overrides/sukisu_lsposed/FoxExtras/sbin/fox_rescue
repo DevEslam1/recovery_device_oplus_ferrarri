@@ -1,0 +1,97 @@
+#!/system/bin/sh
+#
+# Bootloop Rescue, Cache Cleaner & Kernel/Root Info helper for OrangeFox
+#
+
+ensure_data() {
+	if ! grep -q " /data " /proc/mounts 2>/dev/null; then
+		mount /data 2>/dev/null
+	fi
+}
+
+update_info() {
+	ensure_data
+
+	kver=$(uname -r 2>/dev/null)
+	[ -z "$kver" ] && kver="Unknown"
+
+	slot=$(getprop ro.boot.slot_suffix 2>/dev/null)
+	[ -z "$slot" ] && slot="Non-A/B"
+
+	selinux=$(getenforce 2>/dev/null)
+	[ -z "$selinux" ] && selinux="Unknown"
+
+	root_info="None"
+	if [ -d "/data/adb/ksu" ]; then
+		if [ -x "/data/adb/ksu/bin/ksud" ]; then
+			kv=$(/data/adb/ksu/bin/ksud -V 2>/dev/null | head -n 1 | awk '{print $2}')
+			root_info="SukiSU / KSU (${kv:-Installed})"
+		else
+			root_info="SukiSU / KSU"
+		fi
+	elif [ -d "/data/adb/magisk" ]; then
+		root_info="Magisk"
+	elif [ -d "/data/adb/ap" ]; then
+		root_info="APatch"
+	fi
+
+	pkg_cnt=0
+	if [ -d "/data/system/package_cache" ]; then
+		pkg_cnt=$(ls -1 "/data/system/package_cache" 2>/dev/null | wc -l | tr -d ' ')
+	fi
+	[ -z "$pkg_cnt" ] && pkg_cnt=0
+
+	twrp xset rescue_kernel="$kver"
+	twrp xset rescue_slot="$slot"
+	twrp xset rescue_selinux="$selinux"
+	twrp xset rescue_root_info="$root_info"
+	twrp xset rescue_pkg_cnt="$pkg_cnt"
+}
+
+bootloop_rescue() {
+	ensure_data
+	[ -x "/sbin/fox_sukisu" ] && /sbin/fox_sukisu disable_all
+	[ -x "/sbin/fox_lsposed" ] && /sbin/fox_lsposed disable_fw
+	[ -x "/sbin/fox_lsposed" ] && /sbin/fox_lsposed disable_all
+	rm -rf /data/system/package_cache/* 2>/dev/null
+	rm -rf /data/resource-cache/* 2>/dev/null
+	rm -rf /data/dalvik-cache/* 2>/dev/null
+	update_info
+	twrp xset rescue_last_msg="Bootloop Rescue done! Safe to reboot."
+}
+
+clear_pkg_cache() {
+	ensure_data
+	rm -rf /data/system/package_cache/* 2>/dev/null
+	rm -rf /data/resource-cache/* 2>/dev/null
+	update_info
+	twrp xset rescue_last_msg="Package & Resource cache cleared!"
+}
+
+clear_dalvik() {
+	ensure_data
+	rm -rf /data/dalvik-cache/* 2>/dev/null
+	update_info
+	twrp xset rescue_last_msg="Dalvik/ART cache cleared!"
+}
+
+case "$1" in
+	info)
+		twrp xset rescue_last_msg=""
+		update_info
+		;;
+	bootloop_rescue)
+		bootloop_rescue
+		;;
+	clear_pkg_cache)
+		clear_pkg_cache
+		;;
+	clear_dalvik)
+		clear_dalvik
+		;;
+	*)
+		update_info
+		;;
+esac
+
+exit 0

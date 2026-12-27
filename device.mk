@@ -108,6 +108,11 @@ PRODUCT_PACKAGES += \
     qcom_decrypt \
     qcom_decrypt_fbe
 
+# SQLite3 CLI & KSU Allowlist tool for SukiSU / LSPosed recovery management
+PRODUCT_PACKAGES += \
+    sqlite3_recovery \
+    ksu_allowlist
+
 # Soong namespaces
 PRODUCT_SOONG_NAMESPACES += \
     $(DEVICE_PATH)

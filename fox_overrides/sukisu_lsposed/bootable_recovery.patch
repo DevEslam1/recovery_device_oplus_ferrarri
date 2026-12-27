@@ -1,0 +1,373 @@
+diff --git a/gui/gui.cpp b/gui/gui.cpp
+index e03fe91fb..f3d49997e 100644
+--- a/gui/gui.cpp
++++ b/gui/gui.cpp
+@@ -480,6 +480,14 @@ void InputHandler::process_EV_KEY(input_event& ev)
+ 		}
+ #endif
+ 		if (kb->KeyDown(ev.code) >= 0) {
++			if (kb->AreKeysPressed(KEY_VOLUMEDOWN, KEY_POWER)) {
++				GUIAction::screenshotImpl("");
++				DataManager::Vibrate("tw_button_vibrate");
++				g_suppress_power_toggle_until_ms = nowMs() + 1500;
++				key_status = KS_KEY_REPEAT;
++				touch_status = TS_NONE;
++				return;
++			}
+ 			// Key repeat is enabled for this key
+ 			key_status = KS_KEY_PRESSED;
+ 			touch_status = TS_NONE;
+diff --git a/gui/theme/common/languages/ar_SA.xml b/gui/theme/common/languages/ar_SA.xml
+index 8eccc0fb5..5a119c11c 100644
+--- a/gui/theme/common/languages/ar_SA.xml
++++ b/gui/theme/common/languages/ar_SA.xml
+@@ -956,6 +956,57 @@
+ 		<string name="ksu_modules">وحدات KernelSU</string>
+ 		<string name="ksu_ver">إصدار KernelSU</string>
+ 
++		<!-- SukiSU & LSPosed Manager -->
++		<string name="sukisu_title">إدارة SukiSU</string>
++		<string name="sukisu_modules">وحدات SukiSU</string>
++		<string name="sukisu_ver">إصدار SukiSU</string>
++		<string name="sukisu_actions">الإجراءات</string>
++		<string name="sukisu_active">نشط</string>
++		<string name="sukisu_disabled">معطل</string>
++		<string name="sukisu_total">الإجمالي</string>
++		<string name="sukisu_manage_mods">إدارة الوحدات</string>
++		<string name="sukisu_root_apps">تطبيقات الروت (Allowlist)</string>
++		<string name="sukisu_grant_root_all">منح / سحب الروت (كل التطبيقات)</string>
++		<string name="sukisu_tap_toggle_root">اضغط على أي تطبيق لتبديل الروت [+] / [-]</string>
++		<string name="sukisu_disable_all">تعطيل جميع الوحدات (الوضع الآمن)</string>
++		<string name="sukisu_enable_all">تفعيل جميع الوحدات</string>
++		<string name="sukisu_clear_updates">مسح التحديثات المعلقة</string>
++		<string name="sukisu_install_zip">تثبيت / تحديث SukiSU Nova</string>
++		<string name="sukisu_delete_now">حذف الوحدة فورًا</string>
++		<string name="sukisu_susfs_toggle">تفعيل SUSFS</string>
++		<string name="sukisu_backup_mods">نسخ احتياطي للوحدات إلى /sdcard/Fox/backups</string>
++		<string name="sukisu_restore_mods">استعادة الوحدات من النسخة الاحتياطية</string>
++		<string name="sukisu_reset_allowlist">إعادة ضبط قائمة صلاحيات الروت</string>
++
++		<string name="lsposed_title">إدارة LSPosed</string>
++		<string name="lsposed_fw_active">إطار LSPosed نشط</string>
++		<string name="lsposed_ver">إصدار LSPosed</string>
++		<string name="lsposed_modules_hdr">وحدات LSPosed</string>
++		<string name="lsposed_manage_mods">إدارة وحدات LSPosed</string>
++		<string name="lsposed_disable_all">تعطيل جميع وحدات LSPosed</string>
++		<string name="lsposed_enable_all">تفعيل جميع وحدات LSPosed</string>
++		<string name="lsposed_backup_cfg">نسخ احتياطي لإعدادات LSPosed</string>
++		<string name="lsposed_restore_cfg">استعادة إعدادات LSPosed</string>
++		<string name="lsposed_verbose_log">السجل التفصيلي</string>
++		<string name="lsposed_copy_logs">نسخ سجلات LSPosed إلى /sdcard/Fox/logs</string>
++		<string name="lsposed_clear_logs">مسح سجلات LSPosed</string>
++		<string name="lsposed_scope_count">التطبيقات المحددة</string>
++		<string name="lsposed_manage_scopes">التطبيقات المفعّلة في النطاق (اضغط للإزالة)</string>
++		<string name="lsposed_all_apps_scope">إضافة / تبديل التطبيقات في النطاق</string>
++		<string name="lsposed_clear_scopes">مسح جميع تطبيقات النطاق</string>
++		<string name="lsposed_auto_include">تضمين التطبيقات الجديدة تلقائيًا</string>
++		<string name="lsposed_reset_mod_cfg">إعادة ضبط إعدادات الوحدة</string>
++		<string name="lsposed_tap_remove_scope">اضغط على أي تطبيق لإزالته من النطاق</string>
++		<string name="lsposed_tap_toggle_scope">اضغط على أي تطبيق للتبديل [+] مفعل / [-] معطل</string>
++
++		<string name="rescue_title">الإنقاذ ومعلومات النظام</string>
++		<string name="rescue_kernel_hdr">النواة (Kernel)</string>
++		<string name="rescue_slot_root_hdr">الـ Slot / SELinux / الروت</string>
++		<string name="rescue_bootloop_btn">إنقاذ فوري من Bootloop</string>
++		<string name="rescue_bootloop_desc">تعطيل وحدات SukiSU و LSPosed ومسح الكاش</string>
++		<string name="rescue_clear_pkg_cache">مسح كاش الحزم والموارد (حل مشاكل SystemUI)</string>
++		<string name="rescue_clear_dalvik">مسح كاش Dalvik / ART</string>
++
+ 		<string name="modules_not_found">لم يتم العثور على وحدات!</string>
+ 		<string name="modules_not_found_1">الوحدات إما غير مثبتة أو غير قابلة للتثبيت!</string>
+ 		<string name="modules_not_found_2">غير قادرة على أن تكون مثبتة!</string>
+diff --git a/gui/theme/common/languages/en.xml b/gui/theme/common/languages/en.xml
+index 831749cb1..ea8e54d6c 100644
+--- a/gui/theme/common/languages/en.xml
++++ b/gui/theme/common/languages/en.xml
+@@ -959,6 +959,57 @@
+ 		<string name="ksu_modules">KernelSU modules</string>
+ 		<string name="ksu_ver">KernelSU version</string>
+ 
++		<!-- SukiSU & LSPosed Manager -->
++		<string name="sukisu_title">SukiSU Manager</string>
++		<string name="sukisu_modules">SukiSU modules</string>
++		<string name="sukisu_ver">SukiSU version</string>
++		<string name="sukisu_actions">Actions</string>
++		<string name="sukisu_active">Active</string>
++		<string name="sukisu_disabled">Disabled</string>
++		<string name="sukisu_total">Total</string>
++		<string name="sukisu_manage_mods">Manage modules</string>
++		<string name="sukisu_root_apps">Rooted apps (Allowlist)</string>
++		<string name="sukisu_grant_root_all">Grant / Revoke root (All apps)</string>
++		<string name="sukisu_tap_toggle_root">Tap any app to toggle Root [+] / [-]</string>
++		<string name="sukisu_disable_all">Disable all modules (Safe Mode)</string>
++		<string name="sukisu_enable_all">Enable all modules</string>
++		<string name="sukisu_clear_updates">Clear pending updates</string>
++		<string name="sukisu_install_zip">Install / Update SukiSU Nova</string>
++		<string name="sukisu_delete_now">Delete module immediately</string>
++		<string name="sukisu_susfs_toggle">SUSFS Active</string>
++		<string name="sukisu_backup_mods">Backup modules to /sdcard/Fox/backups</string>
++		<string name="sukisu_restore_mods">Restore modules from backup</string>
++		<string name="sukisu_reset_allowlist">Reset root allowlist</string>
++
++		<string name="lsposed_title">LSPosed Manager</string>
++		<string name="lsposed_fw_active">LSPosed Framework Active</string>
++		<string name="lsposed_ver">LSPosed version</string>
++		<string name="lsposed_modules_hdr">LSPosed modules</string>
++		<string name="lsposed_manage_mods">Manage LSPosed modules</string>
++		<string name="lsposed_disable_all">Disable all LSPosed modules</string>
++		<string name="lsposed_enable_all">Enable all LSPosed modules</string>
++		<string name="lsposed_backup_cfg">Backup LSPosed config &amp; scopes</string>
++		<string name="lsposed_restore_cfg">Restore LSPosed config &amp; scopes</string>
++		<string name="lsposed_verbose_log">Verbose logging</string>
++		<string name="lsposed_copy_logs">Copy LSPosed logs to /sdcard/Fox/logs</string>
++		<string name="lsposed_clear_logs">Clear LSPosed logs</string>
++		<string name="lsposed_scope_count">Scoped apps</string>
++		<string name="lsposed_manage_scopes">Active scoped apps (tap to remove)</string>
++		<string name="lsposed_all_apps_scope">Add / Toggle apps in scope</string>
++		<string name="lsposed_clear_scopes">Clear all scoped apps</string>
++		<string name="lsposed_auto_include">Auto-include new apps</string>
++		<string name="lsposed_reset_mod_cfg">Reset module preferences</string>
++		<string name="lsposed_tap_remove_scope">Tap any app to remove from scope</string>
++		<string name="lsposed_tap_toggle_scope">Tap any app to toggle [+] ON / [-] OFF</string>
++
++		<string name="rescue_title">Rescue &amp; System Info</string>
++		<string name="rescue_kernel_hdr">Kernel</string>
++		<string name="rescue_slot_root_hdr">Slot / SELinux / Root</string>
++		<string name="rescue_bootloop_btn">One-Tap Bootloop Rescue</string>
++		<string name="rescue_bootloop_desc">Disables SukiSU &amp; LSPosed modules + clears caches</string>
++		<string name="rescue_clear_pkg_cache">Clear Package &amp; Resource Cache</string>
++		<string name="rescue_clear_dalvik">Clear Dalvik / ART Cache</string>
++
+ 		<string name="modules_not_found">No modules found!</string>
+ 		<string name="modules_not_found_1">The modules are either not</string>
+ 		<string name="modules_not_found_2">installed or unable to be mounted!</string>
+diff --git a/gui/theme/portrait_hdpi/pages/advanced.xml b/gui/theme/portrait_hdpi/pages/advanced.xml
+index 936a8874a..371b5de0b 100644
+--- a/gui/theme/portrait_hdpi/pages/advanced.xml
++++ b/gui/theme/portrait_hdpi/pages/advanced.xml
+@@ -82,12 +82,20 @@
+ 					<action function="set">rmm_type=ap</action>
+ 					<action function="page">modules_mount</action>
+ 				</listitem>
+-				<listitem name="{@ksu_modules}">
+-					<condition var1="fileexists" var2="%ksu_path%"/>
++				<listitem name="{@sukisu_title}">
+ 					<icon res="kernelsu"/>
+-					<action function="set">rmm_found=-1</action>
+-					<action function="set">rmm_type=ksu</action>
+-					<action function="page">modules_mount</action>
++					<action function="ftls">/sbin/fox_sukisu status</action>
++					<action function="page">sukisu_menu</action>
++				</listitem>
++				<listitem name="{@lsposed_title}">
++					<icon res="addons"/>
++					<action function="ftls">/sbin/fox_lsposed status</action>
++					<action function="page">lsposed_menu</action>
++				</listitem>
++				<listitem name="{@rescue_title}">
++					<icon res="wrench"/>
++					<action function="ftls">/sbin/fox_rescue info</action>
++					<action function="page">rescue_menu</action>
+ 				</listitem>
+ 				<listitem name="{@fox_modules_hdr}">
+ 					<condition var1="fileexists" var2="/FFiles/OF_reset/OF_reset.zip"/>
+@@ -396,8 +404,8 @@
+ 		  <action>
+ 			<action function="queueclear"/>
+ 			<action function="set">fox_m_author=SukiSU Team</action>
+-			<action function="set">fox_m_name={@module_install} SukiSU Ultra 3.1.8</action>
+-			<action function="set">tw_file= KernelSU_Suki_Installer.zip</action>
++			<action function="set">fox_m_name={@module_install} SukiSU Nova</action>
++			<action function="set">tw_file=KernelSU_Suki_Installer.zip</action>
+ 			<action function="set">tw_filename=/FFiles/KernelSU/KernelSU_Suki_Installer.zip</action>
+ 			<action function="set">tw_filecheck=%tw_filename%</action>
+ 			<action function="set">tw_zip_location=/FFiles/KernelSU</action>
+@@ -565,7 +573,7 @@
+                     <action function="page">mod_kernelsu_next</action>
+                 </listitem>
+ 
+-                <listitem name="{@module_install} SukiSU Ultra %ssu_ver%">
++                <listitem name="{@module_install} SukiSU Nova">
+                     <condition var1="fileexists" var2="/FFiles/KernelSU/KernelSU_Suki_Installer.zip"/>
+                     <icon res="archive"/>
+                     <action function="page">mod_sukisu</action>
+diff --git a/gui/theme/portrait_hdpi/pages/anywhere.xml b/gui/theme/portrait_hdpi/pages/anywhere.xml
+index 6a0e9dc45..9c827b90f 100644
+--- a/gui/theme/portrait_hdpi/pages/anywhere.xml
++++ b/gui/theme/portrait_hdpi/pages/anywhere.xml
+@@ -37,32 +37,14 @@
+ 				<text>{@cpu_temp} | %tw_battery_charge%</text>
+ 			</text>
+ 
+-			<text style="text_body1_dark">
+-				<condition var1="lock_btn" var2="0"/>
+-				<condition var1="real_gestures_enable" var2="1"/>
+-				<placement x="%center_x%" y="%slider_y_l%" placement="5"/>
+-				<text>{@swipe_up_to_unlock}</text>
+-			</text>
+-
+-			<gesture>
+-				<condition var1="lock_btn" var2="0"/>
+-				<condition var1="real_gestures_enable" var2="1"/>
+-				<placement x="0" y="%unlock_gest_y%" w="%screen_w%" h="144"/>
+-				<fill color="#00000000"/>
+-				<settings side="0" sense="300" />
+-				<action function="overlay"/>
+-			</gesture>
+-
+ 			<text style="caption">
+ 				<condition var1="lock_btn" var2="0"/>
+-				<condition var1="real_gestures_enable" op="!=" var2="1"/>
+ 				<placement x="%center_x%" y="%slider_text_y_l%" placement="5"/>
+ 				<text>{@swipe_to_unlock}</text>
+ 			</text>
+ 
+ 			<slider style="slider_action">
+ 				<condition var1="lock_btn" var2="0"/>
+-				<condition var1="real_gestures_enable" op="!=" var2="1"/>
+ 				<placement x="%center_x%" y="%slider_y_l%" placement="5"/>
+ 				<action function="overlay"/>
+ 			</slider>
+diff --git a/gui/theme/portrait_hdpi/pages/rmmanager.xml b/gui/theme/portrait_hdpi/pages/rmmanager.xml
+index 6bf904493..05784508c 100644
+--- a/gui/theme/portrait_hdpi/pages/rmmanager.xml
++++ b/gui/theme/portrait_hdpi/pages/rmmanager.xml
+@@ -45,6 +45,15 @@
+ 				<action function="set">need_mount=1</action>
+ 			</action>
+ 
++			<action>
++				<condition var1="rmm_type" var2="sukisu"/>
++				<action function="set">rmm_type_path=%ksu_path%</action>
++				<action function="set">rmm_name={@sukisu_modules}</action>
++				<action function="set">rmm_type_ver={@sukisu_ver}</action>
++				<action function="ftls">twrp xset rmm_ver=$(%ksu_path%/bin/ksud -V 2>/dev/null | head -n 1 | awk '{print $2}')</action>
++				<action function="set">need_mount=1</action>
++			</action>
++
+ 			<action>
+ 				<condition var1="need_mount" var2="1"/>
+ 				<condition var1="tw_action_thread_running" var2="0"/>
+@@ -99,11 +108,21 @@
+ 				<action function="page">root_modules</action>
+ 			</action>
+ 
++			<action>
++				<condition var1="ftls_running" var2="0"/>
++				<condition var1="rmm_found" op="modified"/>
++				<condition var1="rmm_found" op="!=" var2="1"/>
++				<condition var1="rmm_type" var2="sukisu"/>
++				<action function="overlay">dialog_modules_cannot_mount</action>
++				<action function="page">sukisu_menu</action>
++			</action>
++
+ 			<action>
+ 				<condition var1="ftls_running" var2="0"/>
+ 				<condition var1="rmm_found" op="modified"/>
+ 				<condition var1="rmm_found" op="!=" var2="1"/>
+ 				<condition var1="rmm_type" op="!=" var2="magisk"/>
++				<condition var1="rmm_type" op="!=" var2="sukisu"/>
+ 				<action function="overlay">dialog_modules_cannot_mount</action>
+ 				<action function="page">advanced</action>
+ 			</action>
+@@ -202,6 +221,7 @@
+ 
+ 			<action>
+ 				<condition var1="rmm_file" op="modified"/>
++				<action function="set">rmm_back_page=root_modules</action>
+ 				<action function="ftls">
+ 					set="twrp xset mmodule_"
+ 					prop(){ twrp xset ft_mm_${1}="$(cat "%rmm_file%/module.prop" | grep "${1}=" | cut -d'=' -f2)"; }
+@@ -326,7 +346,7 @@
+ 			</text>
+ 
+ 			<listbox style="settingslist_group">
+-				<placement x="0" y="%row5_2_y%" w="%screen_w%" h="%lb_group_l2%"/>
++				<placement x="0" y="%row5_2_y%" w="%screen_w%" h="%lb_group_l3%"/>
+ 				<listitem name="{@mm_module_mount}">
+ 					<condition var1="mmodule_skip_mount" op="!=" var2="0"/>
+ 					<icon res="checkbox_true"/>
+@@ -347,6 +367,10 @@
+ 					<icon res="checkbox_false"/>
+ 					<action function="page">module_delete</action>
+ 				</listitem>
++				<listitem name="{@sukisu_delete_now}">
++					<icon res="delete"/>
++					<action function="page">module_delete_now</action>
++				</listitem>
+ 			</listbox>
+ 
+ 			<image>
+@@ -380,7 +404,7 @@
+ 
+ 			<action>
+ 				<touch key="back"/>
+-				<action function="page">root_modules</action>
++				<action function="page">%rmm_back_page%</action>
+ 			</action>
+ 		</page>
+ 
+@@ -421,6 +445,51 @@
+ 					<action function="page">modules_unmount</action>
+ 				</action>
+ 
++				<action>
++					<touch key="back"/>
++					<action function="page">module_actions</action>
++				</action>
++			</page>
++
++		<page name="module_delete_now">
++				<template name="base_ex"/>
++
++				<text style="text_ab_title">
++					<placement x="%col1_x_indent%" y="%ab_bc_y%"/>
++					<text>%rmm_name%</text>
++				</text>
++
++				<text style="text_ab_title">
++					<placement x="%col1_x%" y="%row1_2_y%" placement="2"/>
++					<text>{@sukisu_delete_now}</text>
++				</text>
++
++				<text style="text_ab_subtitle">
++					<placement x="%col1_x%" y="%row1_2_y%"/>
++					<text>%ft_mm_name%</text>
++				</text>
++
++				<text style="caption">
++					<placement x="%center_x%" y="%slider_text_y%" placement="5"/>
++					<text>{@swipe_delete}</text>
++				</text>
++
++				<slider style="slider_action">
++					<placement x="%center_x%" y="%slider_y%" placement="5"/>
++					<action function="ftls">/sbin/fox_sukisu delete_module "%rmm_file%"; /sbin/fox_sukisu list_modules</action>
++					<action function="set">sukisu_mods_path=/tmp/sukisu_modules</action>
++					<action function="set">sukisu_mods_path=/tmp/sukisu_modules/list</action>
++					<action function="page">%rmm_back_page%</action>
++				</slider>
++
++				<template name="gestures"/>
++
++				<action>
++					<touch key="home"/>
++					<action function="set">after_unmount=main</action>
++					<action function="page">modules_unmount</action>
++				</action>
++
+ 				<action>
+ 					<touch key="back"/>
+ 					<action function="page">module_actions</action>
+diff --git a/gui/theme/portrait_hdpi/ui.xml b/gui/theme/portrait_hdpi/ui.xml
+index 99eed8867..51f7f9d44 100644
+--- a/gui/theme/portrait_hdpi/ui.xml
++++ b/gui/theme/portrait_hdpi/ui.xml
+@@ -32,6 +32,7 @@
+ 		<xml name="/twres/pages/mount.xml"/>
+ 		<xml name="/twres/pages/files.xml"/>
+ 		<xml name="/twres/pages/rmmanager.xml"/>
++		<xml name="/twres/pages/sukisu_lsposed.xml"/>
+ 		<xml name="/twres/pages/advanced.xml"/>
+ 		<xml name="/twres/pages/reboot.xml"/>
+ 		<xml name="/twres/pages/settings.xml"/>

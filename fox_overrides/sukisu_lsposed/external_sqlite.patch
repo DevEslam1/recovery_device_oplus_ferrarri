@@ -1,0 +1,31 @@
+diff --git a/dist/Android.bp b/dist/Android.bp
+index d6758d1..6d893cb 100644
+--- a/dist/Android.bp
++++ b/dist/Android.bp
+@@ -186,6 +186,26 @@ cc_binary {
+     },
+ }
+ 
++cc_binary {
++    name: "sqlite3_recovery",
++    stem: "sqlite3",
++    recovery: true,
++    host_supported: false,
++    defaults: ["sqlite-minimal-defaults"],
++    cflags: [
++        "-DNO_ANDROID_FUNCS=1",
++        "-DUSE_PREAD64",
++        "-Dfdatasync=fdatasync",
++    ],
++    srcs: [
++        "sqlite3.c",
++        "shell.c",
++    ],
++    shared_libs: [
++        "liblog",
++    ],
++}
++
+ // Build a minimal version of sqlite3 without any android specific
+ // features against the NDK. This is used by libcore's JDBC related
+ // unit tests.

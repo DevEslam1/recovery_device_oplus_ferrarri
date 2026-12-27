@@ -1,0 +1,452 @@
+#!/system/bin/sh
+#
+# SukiSU / KernelSU Recovery Manager helper for OrangeFox
+#
+
+KSU_DIR="/data/adb/ksu"
+MOD_DIR="/data/adb/modules"
+MOD_UPD_DIR="/data/adb/modules_update"
+BACKUP_DIR="/sdcard/Fox/backups/sukisu"
+BACKUP_LATEST="${BACKUP_DIR}/modules_latest.tar.gz"
+ALLOWLIST="${KSU_DIR}/.allowlist"
+ALLOWLIST_BIN="/system/bin/ksu_allowlist"
+PKGS_LIST="/data/system/packages.list"
+MOD_TMP="/tmp/sukisu_modules"
+MOD_LIST="${MOD_TMP}/list"
+ROOT_TMP="/tmp/sukisu_allowlist"
+ROOT_LIST="${ROOT_TMP}/list"
+ALLAPPS_TMP="/tmp/sukisu_allapps"
+ALLAPPS_LIST="${ALLAPPS_TMP}/list"
+MOUNTED_BY_US=0
+
+ensure_data() {
+	if ! grep -q " /data " /proc/mounts 2>/dev/null; then
+		mount /data 2>/dev/null
+	fi
+}
+
+mount_modules_if_needed() {
+	MOUNTED_BY_US=0
+	if mount | grep -q " ${MOD_DIR} "; then
+		return 0
+	fi
+	if [ -f "${KSU_DIR}/modules_update.img" ]; then
+		mkdir -p "${MOD_DIR}"
+		if mount -t auto "${KSU_DIR}/modules_update.img" "${MOD_DIR}" 2>/dev/null; then
+			MOUNTED_BY_US=1
+			return 0
+		fi
+	elif [ -f "${KSU_DIR}/modules.img" ]; then
+		mkdir -p "${MOD_DIR}"
+		if mount -t auto "${KSU_DIR}/modules.img" "${MOD_DIR}" 2>/dev/null; then
+			MOUNTED_BY_US=1
+			return 0
+		fi
+	fi
+	[ -d "${MOD_DIR}" ] && return 0
+	return 1
+}
+
+unmount_modules_if_needed() {
+	if [ "${MOUNTED_BY_US}" = "1" ]; then
+		umount "${MOD_DIR}" 2>/dev/null
+		MOUNTED_BY_US=0
+	fi
+}
+
+find_susfs_module() {
+	for candidate in "${MOD_DIR}/susfs4ksu" "${MOD_DIR}/susfs"; do
+		if [ -d "$candidate" ]; then
+			echo "$candidate"
+			return 0
+		fi
+	done
+	for d in "${MOD_DIR}"/*; do
+		[ -f "$d/module.prop" ] || continue
+		if grep -qiE "^(id|name)=.*susfs" "$d/module.prop" 2>/dev/null; then
+			echo "$d"
+			return 0
+		fi
+	done
+	return 1
+}
+
+update_status() {
+	ensure_data
+
+	if [ -d "${KSU_DIR}" ]; then
+		twrp xset sukisu_installed=1
+		if [ -x "${KSU_DIR}/bin/ksud" ]; then
+			ver=$("${KSU_DIR}/bin/ksud" -V 2>/dev/null | head -n 1 | awk '{print $2}')
+			[ -z "$ver" ] && ver=$("${KSU_DIR}/bin/ksud" -V 2>/dev/null | head -n 1)
+			[ -z "$ver" ] && ver="Installed"
+		else
+			ver="Installed"
+		fi
+		twrp xset sukisu_ver="$ver"
+	else
+		twrp xset sukisu_installed=0
+		twrp xset sukisu_ver="Not installed"
+	fi
+
+	total=0
+	active=0
+	disabled=0
+	susfs_found=0
+	susfs_enabled=0
+
+	if mount_modules_if_needed; then
+		for d in "${MOD_DIR}"/*; do
+			[ -d "$d" ] || continue
+			base=$(basename "$d")
+			[ "$base" = "lost+found" ] && continue
+			total=$((total + 1))
+			if [ -f "$d/disable" ]; then
+				disabled=$((disabled + 1))
+			else
+				active=$((active + 1))
+			fi
+		done
+
+		susfs_mod=$(find_susfs_module)
+		if [ -n "$susfs_mod" ] && [ -d "$susfs_mod" ]; then
+			susfs_found=1
+			[ ! -f "$susfs_mod/disable" ] && susfs_enabled=1
+		fi
+
+		unmount_modules_if_needed
+	fi
+
+	has_updates=0
+	if [ -f "${KSU_DIR}/modules_update.img" ]; then
+		has_updates=1
+	elif [ -d "${MOD_UPD_DIR}" ] && [ -n "$(ls -A "${MOD_UPD_DIR}" 2>/dev/null)" ]; then
+		has_updates=1
+	fi
+
+	allowlist_exists=0
+	root_cnt=0
+	if [ -f "${ALLOWLIST}" ]; then
+		allowlist_exists=1
+		if [ -x "${ALLOWLIST_BIN}" ]; then
+			root_cnt=$("${ALLOWLIST_BIN}" count 2>/dev/null)
+			[ -z "$root_cnt" ] && root_cnt=0
+		fi
+	fi
+
+	backup_exists=0
+	[ -f "${BACKUP_LATEST}" ] && backup_exists=1
+
+	twrp xset sukisu_mod_total="$total"
+	twrp xset sukisu_mod_active="$active"
+	twrp xset sukisu_mod_disabled="$disabled"
+	twrp xset sukisu_has_updates="$has_updates"
+	twrp xset sukisu_susfs_found="$susfs_found"
+	twrp xset sukisu_susfs_enabled="$susfs_enabled"
+	twrp xset sukisu_allowlist_exists="$allowlist_exists"
+	twrp xset sukisu_root_cnt="$root_cnt"
+	twrp xset sukisu_backup_exists="$backup_exists"
+}
+
+list_modules() {
+	ensure_data
+	rm -rf "${MOD_TMP}"
+	mkdir -p "${MOD_LIST}"
+
+	if mount_modules_if_needed; then
+		for d in "${MOD_DIR}"/*; do
+			[ -d "$d" ] || continue
+			id=$(basename "$d")
+			[ "$id" = "lost+found" ] && continue
+			if [ -f "$d/disable" ]; then
+				prefix="[-]"
+			else
+				prefix="[+]"
+			fi
+			mname=""
+			if [ -f "$d/module.prop" ]; then
+				mname=$(grep "^name=" "$d/module.prop" | head -n 1 | cut -d'=' -f2- | tr '/:*?"<>|' '_' | cut -c1-44)
+			fi
+			if [ -n "$mname" ]; then
+				fname="${prefix} ${mname} (${id})"
+			else
+				fname="${prefix} ${id}"
+			fi
+			printf "%s\n" "$d" > "${MOD_LIST}/${fname}"
+		done
+	fi
+	exit 0
+}
+
+select_module() {
+	sel_file="$1"
+	[ -f "$sel_file" ] || exit 1
+	mod_dir=$(cat "$sel_file")
+	[ -d "$mod_dir" ] || exit 1
+
+	twrp xset rmm_type="sukisu"
+	twrp xset rmm_name="SukiSU Manager"
+	twrp xset rmm_file="$mod_dir"
+
+	mname=$(grep "^name=" "$mod_dir/module.prop" 2>/dev/null | head -n 1 | cut -d'=' -f2-)
+	mauthor=$(grep "^author=" "$mod_dir/module.prop" 2>/dev/null | head -n 1 | cut -d'=' -f2-)
+	mver=$(grep "^version=" "$mod_dir/module.prop" 2>/dev/null | head -n 1 | cut -d'=' -f2-)
+	[ -z "$mname" ] && mname=$(basename "$mod_dir")
+
+	twrp xset ft_mm_name="$mname"
+	twrp xset ft_mm_author="${mauthor:-Unknown}"
+	twrp xset ft_mm_version="${mver:-Unknown}"
+
+	[ -f "$mod_dir/disable" ] && twrp xset mmodule_disable=1 || twrp xset mmodule_disable=0
+	[ -f "$mod_dir/skip_mount" ] && twrp xset mmodule_skip_mount=1 || twrp xset mmodule_skip_mount=0
+	[ -f "$mod_dir/remove" ] && twrp xset mmodule_remove=1 || twrp xset mmodule_remove=0
+	exit 0
+}
+
+list_allowlist() {
+	ensure_data
+	rm -rf "${ROOT_TMP}"
+	mkdir -p "${ROOT_LIST}"
+	[ -x "${ALLOWLIST_BIN}" ] || exit 1
+
+	"${ALLOWLIST_BIN}" list 2>/dev/null | while IFS='|' read -r pkg uid allow; do
+		[ -z "$pkg" ] && continue
+		if [ "$allow" = "1" ]; then
+			prefix="[+]"
+		else
+			prefix="[-]"
+		fi
+		printf "%s|%s|%s\n" "$pkg" "$uid" "$allow" > "${ROOT_LIST}/${prefix} ${pkg}"
+	done
+	exit 0
+}
+
+toggle_allowlist() {
+	sel_file="$1"
+	[ -f "$sel_file" ] && [ -x "${ALLOWLIST_BIN}" ] || exit 1
+	IFS='|' read -r pkg uid _allow < "$sel_file"
+	[ -n "$pkg" ] || exit 1
+	"${ALLOWLIST_BIN}" toggle "$pkg" "$uid" 2>/dev/null
+	update_status
+	exit 0
+}
+
+list_all_apps() {
+	ensure_data
+	rm -rf "${ALLAPPS_TMP}"
+	mkdir -p "${ALLAPPS_LIST}"
+	[ -x "${ALLOWLIST_BIN}" ] || exit 1
+
+	"${ALLOWLIST_BIN}" list 2>/dev/null | awk -F'|' '$3=="1" {print $1}' > "${ALLAPPS_TMP}/rooted.txt"
+
+	if [ -f "${PKGS_LIST}" ]; then
+		awk '{print $1}' "${PKGS_LIST}" | sort -u > "${ALLAPPS_TMP}/pkgs.txt"
+	else
+		cp "${ALLAPPS_TMP}/rooted.txt" "${ALLAPPS_TMP}/pkgs.txt"
+	fi
+
+	awk -v dir="${ALLAPPS_LIST}" '
+		NR==FNR { rooted[$0]=1; next }
+		NF>0 {
+			prefix = ($0 in rooted) ? "[+] " : "[-] "
+			f = dir "/" prefix $0
+			printf "" > f
+			close(f)
+		}
+	' "${ALLAPPS_TMP}/rooted.txt" "${ALLAPPS_TMP}/pkgs.txt"
+	exit 0
+}
+
+toggle_app_root() {
+	sel_file="$1"
+	[ -n "$sel_file" ] && [ -x "${ALLOWLIST_BIN}" ] || exit 1
+	base=$(basename "$sel_file")
+	pkg="${base#\[+\] }"
+	pkg="${pkg#\[-\] }"
+	[ -n "$pkg" ] || exit 1
+
+	uid=0
+	if [ -f "${PKGS_LIST}" ]; then
+		uid=$(awk -v p="$pkg" '$1==p {print $2; exit}' "${PKGS_LIST}")
+	fi
+	[ -z "$uid" ] && uid=0
+
+	"${ALLOWLIST_BIN}" toggle "$pkg" "$uid" 2>/dev/null
+	update_status
+	exit 0
+}
+
+disable_all() {
+	ensure_data
+	if mount_modules_if_needed; then
+		for d in "${MOD_DIR}"/*; do
+			[ -d "$d" ] || continue
+			base=$(basename "$d")
+			[ "$base" = "lost+found" ] && continue
+			touch "$d/disable"
+		done
+		unmount_modules_if_needed
+	fi
+	twrp xset sukisu_last_msg="All modules disabled"
+	update_status
+}
+
+enable_all() {
+	ensure_data
+	if mount_modules_if_needed; then
+		for d in "${MOD_DIR}"/*; do
+			[ -d "$d" ] || continue
+			base=$(basename "$d")
+			[ "$base" = "lost+found" ] && continue
+			rm -f "$d/disable"
+		done
+		unmount_modules_if_needed
+	fi
+	twrp xset sukisu_last_msg="All modules enabled"
+	update_status
+}
+
+clear_updates() {
+	ensure_data
+	rm -rf "${MOD_UPD_DIR}"/* 2>/dev/null
+	rm -f "${KSU_DIR}/modules_update.img" 2>/dev/null
+	twrp xset sukisu_last_msg="Pending updates cleared"
+	update_status
+}
+
+toggle_susfs() {
+	ensure_data
+	if mount_modules_if_needed; then
+		susfs_mod=$(find_susfs_module)
+		if [ -n "$susfs_mod" ] && [ -d "$susfs_mod" ]; then
+			if [ -f "$susfs_mod/disable" ]; then
+				rm -f "$susfs_mod/disable"
+				twrp xset sukisu_last_msg="SUSFS enabled"
+			else
+				touch "$susfs_mod/disable"
+				twrp xset sukisu_last_msg="SUSFS disabled"
+			fi
+		fi
+		unmount_modules_if_needed
+	fi
+	update_status
+}
+
+reset_allowlist() {
+	ensure_data
+	if [ -f "${ALLOWLIST}" ]; then
+		cp -f "${ALLOWLIST}" "${ALLOWLIST}.bak" 2>/dev/null
+		rm -f "${ALLOWLIST}"
+		twrp xset sukisu_last_msg="Root allowlist reset (backup saved)"
+	fi
+	update_status
+}
+
+backup_modules() {
+	ensure_data
+	mkdir -p "${BACKUP_DIR}"
+	if mount_modules_if_needed; then
+		ts=$(date +%Y%m%d_%H%M%S 2>/dev/null)
+		[ -z "$ts" ] && ts="backup"
+		if tar -czf "${BACKUP_LATEST}" -C "${MOD_DIR}" . 2>/dev/null; then
+			cp -f "${BACKUP_LATEST}" "${BACKUP_DIR}/modules_${ts}.tar.gz" 2>/dev/null
+			twrp xset sukisu_last_msg="Backup saved to /sdcard/Fox/backups/sukisu"
+		else
+			twrp xset sukisu_last_msg="Failed to backup modules"
+		fi
+		unmount_modules_if_needed
+	else
+		twrp xset sukisu_last_msg="No modules folder found"
+	fi
+	update_status
+}
+
+restore_modules() {
+	ensure_data
+	if [ ! -f "${BACKUP_LATEST}" ]; then
+		twrp xset sukisu_last_msg="No backup found"
+		exit 1
+	fi
+	mkdir -p "${MOD_DIR}"
+	if mount_modules_if_needed; then
+		if tar -xzf "${BACKUP_LATEST}" -C "${MOD_DIR}" 2>/dev/null; then
+			twrp xset sukisu_last_msg="Modules restored successfully"
+		else
+			twrp xset sukisu_last_msg="Failed to restore modules"
+		fi
+		unmount_modules_if_needed
+	fi
+	update_status
+}
+
+delete_module() {
+	target="$1"
+	if [ -n "$target" ] && [ -d "$target" ]; then
+		case "$target" in
+			"${MOD_DIR}/"*)
+				rm -rf "$target"
+				;;
+		esac
+	fi
+}
+
+cleanup() {
+	rm -rf "${MOD_TMP}" "${ROOT_TMP}" "${ALLAPPS_TMP}"
+}
+
+case "$1" in
+	status)
+		twrp xset sukisu_last_msg=""
+		update_status
+		;;
+	list_modules)
+		list_modules
+		;;
+	select_module)
+		select_module "$2"
+		;;
+	list_allowlist)
+		list_allowlist
+		;;
+	toggle_allowlist)
+		toggle_allowlist "$2"
+		;;
+	list_all_apps)
+		list_all_apps
+		;;
+	toggle_app_root)
+		toggle_app_root "$2"
+		;;
+	disable_all)
+		disable_all
+		;;
+	enable_all)
+		enable_all
+		;;
+	clear_updates)
+		clear_updates
+		;;
+	toggle_susfs)
+		toggle_susfs
+		;;
+	reset_allowlist)
+		reset_allowlist
+		;;
+	backup_modules)
+		backup_modules
+		;;
+	restore_modules)
+		restore_modules
+		;;
+	delete_module)
+		delete_module "$2"
+		;;
+	cleanup)
+		cleanup
+		;;
+	*)
+		update_status
+		;;
+esac
+
+exit 0

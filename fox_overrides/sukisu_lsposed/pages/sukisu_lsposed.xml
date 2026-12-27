@@ -1,0 +1,821 @@
+<?xml version="1.0"?>
+<recovery>
+	<pages>
+		<!-- ==================== SukiSU Manager ==================== -->
+		<page name="sukisu_menu">
+			<template name="base"/>
+
+			<text style="text_ab_title">
+				<placement x="%col1_x_indent%" y="%ab_bc_y%"/>
+				<text>{@sukisu_title}</text>
+			</text>
+
+			<button style="actionbar">
+				<placement x="%ab_btn1_x%" y="%ab_y%" placement="4"/>
+				<action function="ftls">/sbin/fox_sukisu status</action>
+			</button>
+
+			<image>
+				<placement x="%ab_btn1_x%" y="%ab_y%" placement="4"/>
+				<image resource="actionbar_reset"/>
+			</image>
+
+			<text style="caption">
+				<placement x="%gl_text_x%" y="%row1_1_y%"/>
+				<text>{@sukisu_ver}: %sukisu_ver%  |  {@mm_modules}: %sukisu_mod_active%/%sukisu_mod_total%</text>
+			</text>
+
+			<text style="text_body2_hl">
+				<placement x="%gl_text_x%" y="%row1_2a_y%"/>
+				<text>%sukisu_last_msg%</text>
+			</text>
+
+			<listbox style="group_list">
+				<placement x="0" y="%row2_1_y%" w="%screen_w%" h="%magisk_list_h%"/>
+				<listitem name="{@sukisu_manage_mods} (%sukisu_mod_active%/%sukisu_mod_total%)">
+					<icon res="module_icon"/>
+					<action function="ftls">/sbin/fox_sukisu list_modules</action>
+					<action function="set">sukisu_mods_path=/tmp/sukisu_modules</action>
+					<action function="set">sukisu_mods_path=/tmp/sukisu_modules/list</action>
+					<action function="page">sukisu_mods_list</action>
+				</listitem>
+				<listitem name="{@sukisu_root_apps} (%sukisu_root_cnt%)">
+					<icon res="apps_box"/>
+					<action function="ftls">/sbin/fox_sukisu list_allowlist</action>
+					<action function="set">sukisu_root_path=/tmp/sukisu_allowlist</action>
+					<action function="set">sukisu_root_path=/tmp/sukisu_allowlist/list</action>
+					<action function="page">sukisu_root_list</action>
+				</listitem>
+				<listitem name="{@sukisu_grant_root_all}">
+					<icon res="addons"/>
+					<action function="ftls">/sbin/fox_sukisu list_all_apps</action>
+					<action function="set">sukisu_allapps_path=/tmp/sukisu_allapps</action>
+					<action function="set">sukisu_allapps_path=/tmp/sukisu_allapps/list</action>
+					<action function="page">sukisu_allapps_list</action>
+				</listitem>
+				<listitem name="{@sukisu_disable_all}">
+					<icon res="wrench"/>
+					<action function="ftls">/sbin/fox_sukisu disable_all</action>
+				</listitem>
+				<listitem name="{@sukisu_enable_all}">
+					<icon res="wand_shine"/>
+					<action function="ftls">/sbin/fox_sukisu enable_all</action>
+				</listitem>
+				<listitem name="{@sukisu_susfs_toggle}">
+					<condition var1="sukisu_susfs_found" var2="1"/>
+					<condition var1="sukisu_susfs_enabled" var2="1"/>
+					<icon res="checkbox_true"/>
+					<action function="ftls">/sbin/fox_sukisu toggle_susfs</action>
+				</listitem>
+				<listitem name="{@sukisu_susfs_toggle}">
+					<condition var1="sukisu_susfs_found" var2="1"/>
+					<condition var1="sukisu_susfs_enabled" op="!=" var2="1"/>
+					<icon res="checkbox_false"/>
+					<action function="ftls">/sbin/fox_sukisu toggle_susfs</action>
+				</listitem>
+				<listitem name="{@sukisu_backup_mods}">
+					<icon res="archive"/>
+					<action function="ftls">/sbin/fox_sukisu backup_modules</action>
+				</listitem>
+				<listitem name="{@sukisu_restore_mods}">
+					<condition var1="sukisu_backup_exists" var2="1"/>
+					<icon res="restart"/>
+					<action function="ftls">/sbin/fox_sukisu restore_modules</action>
+				</listitem>
+				<listitem name="{@sukisu_reset_allowlist}">
+					<condition var1="sukisu_allowlist_exists" var2="1"/>
+					<icon res="delete"/>
+					<action function="ftls">/sbin/fox_sukisu reset_allowlist</action>
+				</listitem>
+				<listitem name="{@sukisu_clear_updates}">
+					<condition var1="sukisu_has_updates" var2="1"/>
+					<icon res="delete"/>
+					<action function="ftls">/sbin/fox_sukisu clear_updates</action>
+				</listitem>
+				<listitem name="{@sukisu_install_zip}">
+					<condition var1="fileexists" var2="/FFiles/KernelSU/KernelSU_Suki_Installer.zip"/>
+					<icon res="archive"/>
+					<action function="set">install_back=sukisu_menu</action>
+					<action function="page">mod_sukisu</action>
+				</listitem>
+			</listbox>
+
+			<template name="gestures"/>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+
+			<action>
+				<touch key="back"/>
+				<action function="page">advanced</action>
+			</action>
+		</page>
+
+		<!-- SukiSU Installed Modules List -->
+		<page name="sukisu_mods_list">
+			<fileselector style="fileselector_b">
+				<condition var1="list_font" var2="1"/>
+				<placement x="0" y="%ab_h%" w="%screen_w%" h="%bl_fullscreen_h%"/>
+				<sort name="0"/>
+				<icon folder="module_icon" file="module_icon"/>
+				<filter folders="0" files="1" nav="0" hidden="0"/>
+				<path name="sukisu_mods_path" default="/tmp/sukisu_modules/list"/>
+				<data name="sukisu_mod_sel"/>
+				<selection name="sukisu_mod_sel_name"/>
+			</fileselector>
+
+			<fileselector style="fileselector_s">
+				<condition var1="list_font" op="!=" var2="1"/>
+				<placement x="0" y="%ab_h%" w="%screen_w%" h="%bl_fullscreen_h%"/>
+				<sort name="0"/>
+				<iconsize w="%col1_x_indent%" h="90" padding="25"/>
+				<icon folder="module_icon_small" file="module_icon_small"/>
+				<filter folders="0" files="1" nav="0" hidden="0"/>
+				<path name="sukisu_mods_path" default="/tmp/sukisu_modules/list"/>
+				<data name="sukisu_mod_sel"/>
+				<selection name="sukisu_mod_sel_name"/>
+			</fileselector>
+
+			<template name="base"/>
+
+			<text style="text_ab_title">
+				<placement x="%col1_x_indent%" y="%ab_bc_y%"/>
+				<text>{@sukisu_modules}</text>
+			</text>
+
+			<action>
+				<condition var1="sukisu_mod_sel" op="modified"/>
+				<condition var1="sukisu_mod_sel" op="!=" var2="none"/>
+				<action function="set">rmm_back_page=sukisu_mods_list</action>
+				<action function="ftls">/sbin/fox_sukisu select_module "%sukisu_mod_sel%"</action>
+				<action function="set">sukisu_mod_sel=none</action>
+				<action function="page">module_actions</action>
+			</action>
+
+			<template name="gestures"/>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+
+			<action>
+				<touch key="back"/>
+				<action function="page">sukisu_menu</action>
+			</action>
+		</page>
+
+		<!-- SukiSU Rooted Apps (Allowlist) -->
+		<page name="sukisu_root_list">
+			<fileselector style="fileselector_b">
+				<condition var1="list_font" var2="1"/>
+				<placement x="0" y="%row1_2_y%" w="%screen_w%" h="%fullscreen_list_h%"/>
+				<sort name="0"/>
+				<icon folder="module_icon" file="module_icon"/>
+				<filter folders="0" files="1" nav="0" hidden="0"/>
+				<path name="sukisu_root_path" default="/tmp/sukisu_allowlist/list"/>
+				<data name="sukisu_root_sel"/>
+				<selection name="sukisu_root_sel_name"/>
+			</fileselector>
+
+			<fileselector style="fileselector_s">
+				<condition var1="list_font" op="!=" var2="1"/>
+				<placement x="0" y="%row1_2_y%" w="%screen_w%" h="%fullscreen_list_h%"/>
+				<sort name="0"/>
+				<iconsize w="%col1_x_indent%" h="90" padding="25"/>
+				<icon folder="module_icon_small" file="module_icon_small"/>
+				<filter folders="0" files="1" nav="0" hidden="0"/>
+				<path name="sukisu_root_path" default="/tmp/sukisu_allowlist/list"/>
+				<data name="sukisu_root_sel"/>
+				<selection name="sukisu_root_sel_name"/>
+			</fileselector>
+
+			<template name="base"/>
+
+			<text style="text_ab_title">
+				<placement x="%col1_x_indent%" y="%ab_bc_y%"/>
+				<text>{@sukisu_root_apps}</text>
+			</text>
+
+			<text style="caption">
+				<placement x="%gl_text_x%" y="%row1_1_y%"/>
+				<text>{@sukisu_tap_toggle_root}</text>
+			</text>
+
+			<action>
+				<condition var1="sukisu_root_sel" op="modified"/>
+				<condition var1="sukisu_root_sel" op="!=" var2="none"/>
+				<action function="ftls">/sbin/fox_sukisu toggle_allowlist "%sukisu_root_sel%"; /sbin/fox_sukisu list_allowlist</action>
+				<action function="set">sukisu_root_sel=none</action>
+				<action function="set">sukisu_root_path=/tmp/sukisu_allowlist</action>
+				<action function="set">sukisu_root_path=/tmp/sukisu_allowlist/list</action>
+			</action>
+
+			<template name="gestures"/>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+
+			<action>
+				<touch key="back"/>
+				<action function="page">sukisu_menu</action>
+			</action>
+		</page>
+
+		<!-- SukiSU Grant Root to Any App -->
+		<page name="sukisu_allapps_list">
+			<fileselector style="fileselector_b">
+				<condition var1="list_font" var2="1"/>
+				<placement x="0" y="%row1_2_y%" w="%screen_w%" h="%fullscreen_list_h%"/>
+				<sort name="0"/>
+				<icon folder="module_icon" file="module_icon"/>
+				<filter folders="0" files="1" nav="0" hidden="0"/>
+				<path name="sukisu_allapps_path" default="/tmp/sukisu_allapps/list"/>
+				<data name="sukisu_allapps_sel"/>
+				<selection name="sukisu_allapps_sel_name"/>
+			</fileselector>
+
+			<fileselector style="fileselector_s">
+				<condition var1="list_font" op="!=" var2="1"/>
+				<placement x="0" y="%row1_2_y%" w="%screen_w%" h="%fullscreen_list_h%"/>
+				<sort name="0"/>
+				<iconsize w="%col1_x_indent%" h="90" padding="25"/>
+				<icon folder="module_icon_small" file="module_icon_small"/>
+				<filter folders="0" files="1" nav="0" hidden="0"/>
+				<path name="sukisu_allapps_path" default="/tmp/sukisu_allapps/list"/>
+				<data name="sukisu_allapps_sel"/>
+				<selection name="sukisu_allapps_sel_name"/>
+			</fileselector>
+
+			<template name="base"/>
+
+			<text style="text_ab_title">
+				<placement x="%col1_x_indent%" y="%ab_bc_y%"/>
+				<text>{@sukisu_grant_root_all}</text>
+			</text>
+
+			<text style="caption">
+				<placement x="%gl_text_x%" y="%row1_1_y%"/>
+				<text>{@sukisu_tap_toggle_root}</text>
+			</text>
+
+			<action>
+				<condition var1="sukisu_allapps_sel" op="modified"/>
+				<condition var1="sukisu_allapps_sel" op="!=" var2="none"/>
+				<action function="ftls">/sbin/fox_sukisu toggle_app_root "%sukisu_allapps_sel%"; /sbin/fox_sukisu list_all_apps</action>
+				<action function="set">sukisu_allapps_sel=none</action>
+				<action function="set">sukisu_allapps_path=/tmp/sukisu_allapps</action>
+				<action function="set">sukisu_allapps_path=/tmp/sukisu_allapps/list</action>
+			</action>
+
+			<template name="gestures"/>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+
+			<action>
+				<touch key="back"/>
+				<action function="page">sukisu_menu</action>
+			</action>
+		</page>
+
+		<!-- ==================== LSPosed Manager ==================== -->
+		<page name="lsposed_menu">
+			<!-- Framework Enabled Switch Card -->
+			<image>
+				<condition var1="lsp_fw_found" var2="1"/>
+				<condition var1="lsp_fw_enabled" var2="1"/>
+				<placement x="40" y="%ab_h%"/>
+				<image resource="main_switch_card_active"/>
+			</image>
+
+			<image style="switch_on">
+				<condition var1="lsp_fw_found" var2="1"/>
+				<condition var1="lsp_fw_enabled" var2="1"/>
+				<placement x="%main_switch_icon_x%" y="%ab2_y%" placement="4"/>
+			</image>
+
+			<text style="text_ab_switch_on">
+				<condition var1="lsp_fw_found" var2="1"/>
+				<condition var1="lsp_fw_enabled" var2="1"/>
+				<placement x="%switch_text_x%" y="%ab_bc2_y%"/>
+				<text>{@lsposed_fw_active}</text>
+			</text>
+
+			<!-- Framework Disabled Switch Card -->
+			<image>
+				<condition var1="lsp_fw_found" var2="1"/>
+				<condition var1="lsp_fw_enabled" op="!=" var2="1"/>
+				<placement x="40" y="%ab_h%"/>
+				<image resource="main_switch_card_not_active"/>
+			</image>
+
+			<image style="switch_off">
+				<condition var1="lsp_fw_found" var2="1"/>
+				<condition var1="lsp_fw_enabled" op="!=" var2="1"/>
+				<placement x="%main_switch_icon_x%" y="%ab2_y%" placement="4"/>
+			</image>
+
+			<text style="text_ab_switch_off">
+				<condition var1="lsp_fw_found" var2="1"/>
+				<condition var1="lsp_fw_enabled" op="!=" var2="1"/>
+				<placement x="%gl_text_x%" y="%ab_bc2_y%"/>
+				<text>{@lsposed_fw_active}</text>
+			</text>
+
+			<!-- Switch Button -->
+			<button style="bs_btn">
+				<condition var1="lsp_fw_found" var2="1"/>
+				<placement x="0" y="%ab_h%" w="%screen_w%" h="%ab_btn_h%"/>
+				<action function="ftls">/sbin/fox_lsposed toggle_fw</action>
+			</button>
+
+			<template name="base"/>
+
+			<text style="text_ab_title">
+				<placement x="%col1_x_indent%" y="%ab_bc_y%"/>
+				<text>{@lsposed_title}</text>
+			</text>
+
+			<button style="actionbar">
+				<placement x="%ab_btn1_x%" y="%ab_y%" placement="4"/>
+				<action function="ftls">/sbin/fox_lsposed status</action>
+			</button>
+
+			<image>
+				<placement x="%ab_btn1_x%" y="%ab_y%" placement="4"/>
+				<image resource="actionbar_reset"/>
+			</image>
+
+			<text style="caption">
+				<placement x="%gl_text_x%" y="%row2_1_y%"/>
+				<text>%lsp_ver%  |  {@lsposed_modules_hdr}: %lsp_mod_active%/%lsp_mod_total%</text>
+			</text>
+
+			<text style="text_body2_hl">
+				<placement x="%gl_text_x%" y="%row2_2a_y%"/>
+				<text>%lsp_last_msg%</text>
+			</text>
+
+			<listbox style="group_list">
+				<placement x="0" y="%row3_1_y%" w="%screen_w%" h="%magisk_list_h%"/>
+				<listitem name="{@lsposed_manage_mods} (%lsp_mod_active%/%lsp_mod_total%)">
+					<condition var1="lsp_db_ok" var2="1"/>
+					<icon res="apps_box"/>
+					<action function="ftls">/sbin/fox_lsposed list_modules</action>
+					<action function="set">lsp_list_path=/tmp/lsposed_modules</action>
+					<action function="set">lsp_list_path=/tmp/lsposed_modules/list</action>
+					<action function="page">lsposed_modules_list</action>
+				</listitem>
+				<listitem name="{@lsposed_disable_all}">
+					<condition var1="lsp_db_ok" var2="1"/>
+					<icon res="wrench"/>
+					<action function="ftls">/sbin/fox_lsposed disable_all</action>
+				</listitem>
+				<listitem name="{@lsposed_enable_all}">
+					<condition var1="lsp_db_ok" var2="1"/>
+					<icon res="wand_shine"/>
+					<action function="ftls">/sbin/fox_lsposed enable_all</action>
+				</listitem>
+				<listitem name="{@lsposed_backup_cfg}">
+					<condition var1="lsp_db_ok" var2="1"/>
+					<icon res="archive"/>
+					<action function="ftls">/sbin/fox_lsposed backup_config</action>
+				</listitem>
+				<listitem name="{@lsposed_restore_cfg}">
+					<condition var1="lsp_backup_exists" var2="1"/>
+					<icon res="restart"/>
+					<action function="ftls">/sbin/fox_lsposed restore_config</action>
+				</listitem>
+				<listitem name="{@lsposed_verbose_log}">
+					<condition var1="lsp_db_ok" var2="1"/>
+					<condition var1="lsp_verbose" var2="1"/>
+					<icon res="checkbox_true"/>
+					<action function="ftls">/sbin/fox_lsposed toggle_verbose</action>
+				</listitem>
+				<listitem name="{@lsposed_verbose_log}">
+					<condition var1="lsp_db_ok" var2="1"/>
+					<condition var1="lsp_verbose" op="!=" var2="1"/>
+					<icon res="checkbox_false"/>
+					<action function="ftls">/sbin/fox_lsposed toggle_verbose</action>
+				</listitem>
+				<listitem name="{@lsposed_copy_logs}">
+					<icon res="overview"/>
+					<action function="ftls">/sbin/fox_lsposed copy_logs</action>
+				</listitem>
+				<listitem name="{@lsposed_clear_logs}">
+					<icon res="delete"/>
+					<action function="ftls">/sbin/fox_lsposed clear_logs</action>
+				</listitem>
+			</listbox>
+
+			<template name="gestures"/>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+
+			<action>
+				<touch key="back"/>
+				<action function="page">advanced</action>
+			</action>
+		</page>
+
+		<page name="lsposed_modules_list">
+			<fileselector style="fileselector_b">
+				<condition var1="list_font" var2="1"/>
+				<placement x="0" y="%ab_h%" w="%screen_w%" h="%bl_fullscreen_h%"/>
+				<sort name="0"/>
+				<icon folder="module_icon" file="module_icon"/>
+				<filter folders="0" files="1" nav="0" hidden="0"/>
+				<path name="lsp_list_path" default="/tmp/lsposed_modules/list"/>
+				<data name="lsp_sel_file"/>
+				<selection name="lsp_sel_name_raw"/>
+			</fileselector>
+
+			<fileselector style="fileselector_s">
+				<condition var1="list_font" op="!=" var2="1"/>
+				<placement x="0" y="%ab_h%" w="%screen_w%" h="%bl_fullscreen_h%"/>
+				<sort name="0"/>
+				<iconsize w="%col1_x_indent%" h="90" padding="25"/>
+				<icon folder="module_icon_small" file="module_icon_small"/>
+				<filter folders="0" files="1" nav="0" hidden="0"/>
+				<path name="lsp_list_path" default="/tmp/lsposed_modules/list"/>
+				<data name="lsp_sel_file"/>
+				<selection name="lsp_sel_name_raw"/>
+			</fileselector>
+
+			<template name="base"/>
+
+			<text style="text_ab_title">
+				<placement x="%col1_x_indent%" y="%ab_bc_y%"/>
+				<text>{@lsposed_modules_hdr}</text>
+			</text>
+
+			<action>
+				<condition var1="lsp_sel_file" op="modified"/>
+				<condition var1="lsp_sel_file" op="!=" var2="none"/>
+				<action function="ftls">/sbin/fox_lsposed select_module "%lsp_sel_file%"</action>
+				<action function="set">lsp_sel_file=none</action>
+				<action function="page">lsposed_module_actions</action>
+			</action>
+
+			<template name="gestures"/>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+
+			<action>
+				<touch key="back"/>
+				<action function="page">lsposed_menu</action>
+			</action>
+		</page>
+
+		<page name="lsposed_module_actions">
+			<!-- Enabled -->
+			<image>
+				<condition var1="lsp_sel_enabled" var2="1"/>
+				<placement x="40" y="%ab_ex_h%"/>
+				<image resource="main_switch_card_active"/>
+			</image>
+
+			<image style="switch_on">
+				<condition var1="lsp_sel_enabled" var2="1"/>
+				<placement x="%main_switch_icon_x%" y="%ab3_y%" placement="4"/>
+			</image>
+
+			<text style="text_ab_switch_on">
+				<condition var1="lsp_sel_enabled" var2="1"/>
+				<placement x="%switch_text_x%" y="%ab_bc3_y%"/>
+				<text>{@mm_module_active}</text>
+			</text>
+
+			<!-- Disabled -->
+			<image>
+				<condition var1="lsp_sel_enabled" op="!=" var2="1"/>
+				<placement x="40" y="%ab_ex_h%"/>
+				<image resource="main_switch_card_not_active"/>
+			</image>
+
+			<image style="switch_off">
+				<condition var1="lsp_sel_enabled" op="!=" var2="1"/>
+				<placement x="%main_switch_icon_x%" y="%ab3_y%" placement="4"/>
+			</image>
+
+			<text style="text_ab_switch_off">
+				<condition var1="lsp_sel_enabled" op="!=" var2="1"/>
+				<placement x="%gl_text_x%" y="%ab_bc3_y%"/>
+				<text>{@mm_module_active}</text>
+			</text>
+
+			<!-- Toggle Button -->
+			<button style="bs_btn">
+				<placement x="0" y="%ab_ex_h%" w="%screen_w%" h="%ab_btn_h%"/>
+				<action function="ftls">/sbin/fox_lsposed toggle_module "%lsp_sel_mid%"</action>
+			</button>
+
+			<template name="base_ex"/>
+
+			<text style="text_ab_title">
+				<placement x="%col1_x_indent%" y="%ab_bc_y%"/>
+				<text>{@lsposed_title}</text>
+			</text>
+
+			<text style="text_ab_title">
+				<placement x="%col1_x%" y="%row1_2_y%" placement="2"/>
+				<text>%lsp_sel_name%</text>
+			</text>
+
+			<text style="text_ab_subtitle">
+				<placement x="%col1_x%" y="%row1_2_y%"/>
+				<text>%lsp_sel_pkg%</text>
+			</text>
+
+			<listbox style="group_list">
+				<placement x="0" y="%row3_1_y%" w="%screen_w%" h="%magisk_list_h%"/>
+				<listitem name="{@lsposed_manage_scopes} (%lsp_sel_scope_cnt%)">
+					<icon res="apps_box"/>
+					<action function="ftls">/sbin/fox_lsposed list_scopes "%lsp_sel_mid%"</action>
+					<action function="set">lsp_scope_path=/tmp/lsposed_scopes</action>
+					<action function="set">lsp_scope_path=/tmp/lsposed_scopes/list</action>
+					<action function="page">lsposed_scopes_list</action>
+				</listitem>
+				<listitem name="{@lsposed_all_apps_scope}">
+					<icon res="addons"/>
+					<action function="ftls">/sbin/fox_lsposed list_all_apps "%lsp_sel_mid%"</action>
+					<action function="set">lsp_allapps_path=/tmp/lsposed_allapps</action>
+					<action function="set">lsp_allapps_path=/tmp/lsposed_allapps/list</action>
+					<action function="page">lsposed_allapps_list</action>
+				</listitem>
+				<listitem name="{@lsposed_auto_include}">
+					<condition var1="lsp_sel_auto_inc" var2="1"/>
+					<icon res="checkbox_true"/>
+					<action function="ftls">/sbin/fox_lsposed toggle_auto_include "%lsp_sel_mid%"</action>
+				</listitem>
+				<listitem name="{@lsposed_auto_include}">
+					<condition var1="lsp_sel_auto_inc" op="!=" var2="1"/>
+					<icon res="checkbox_false"/>
+					<action function="ftls">/sbin/fox_lsposed toggle_auto_include "%lsp_sel_mid%"</action>
+				</listitem>
+				<listitem name="{@lsposed_clear_scopes}">
+					<icon res="delete"/>
+					<action function="ftls">/sbin/fox_lsposed clear_scopes "%lsp_sel_mid%"</action>
+				</listitem>
+				<listitem name="{@lsposed_reset_mod_cfg}">
+					<icon res="delete"/>
+					<action function="ftls">/sbin/fox_lsposed clear_module_configs "%lsp_sel_pkg%"</action>
+				</listitem>
+			</listbox>
+
+			<template name="gestures"/>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+
+			<action>
+				<touch key="back"/>
+				<action function="page">lsposed_modules_list</action>
+			</action>
+		</page>
+
+		<!-- Active Scoped Apps for Selected Module (Tap to Remove) -->
+		<page name="lsposed_scopes_list">
+			<fileselector style="fileselector_b">
+				<condition var1="list_font" var2="1"/>
+				<placement x="0" y="%row1_2_y%" w="%screen_w%" h="%fullscreen_list_h%"/>
+				<sort name="0"/>
+				<icon folder="module_icon" file="module_icon"/>
+				<filter folders="0" files="1" nav="0" hidden="0"/>
+				<path name="lsp_scope_path" default="/tmp/lsposed_scopes/list"/>
+				<data name="lsp_scope_sel"/>
+				<selection name="lsp_scope_sel_name"/>
+			</fileselector>
+
+			<fileselector style="fileselector_s">
+				<condition var1="list_font" op="!=" var2="1"/>
+				<placement x="0" y="%row1_2_y%" w="%screen_w%" h="%fullscreen_list_h%"/>
+				<sort name="0"/>
+				<iconsize w="%col1_x_indent%" h="90" padding="25"/>
+				<icon folder="module_icon_small" file="module_icon_small"/>
+				<filter folders="0" files="1" nav="0" hidden="0"/>
+				<path name="lsp_scope_path" default="/tmp/lsposed_scopes/list"/>
+				<data name="lsp_scope_sel"/>
+				<selection name="lsp_scope_sel_name"/>
+			</fileselector>
+
+			<template name="base"/>
+
+			<text style="text_ab_title">
+				<placement x="%col1_x_indent%" y="%ab_bc_y%"/>
+				<text>%lsp_sel_name%</text>
+			</text>
+
+			<text style="caption">
+				<placement x="%gl_text_x%" y="%row1_1_y%"/>
+				<text>{@lsposed_tap_remove_scope}</text>
+			</text>
+
+			<action>
+				<condition var1="lsp_scope_sel" op="modified"/>
+				<condition var1="lsp_scope_sel" op="!=" var2="none"/>
+				<action function="ftls">/sbin/fox_lsposed remove_scope "%lsp_scope_sel%"; /sbin/fox_lsposed list_scopes "%lsp_sel_mid%"</action>
+				<action function="set">lsp_scope_sel=none</action>
+				<action function="set">lsp_scope_path=/tmp/lsposed_scopes</action>
+				<action function="set">lsp_scope_path=/tmp/lsposed_scopes/list</action>
+			</action>
+
+			<template name="gestures"/>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+
+			<action>
+				<touch key="back"/>
+				<action function="page">lsposed_module_actions</action>
+			</action>
+		</page>
+
+		<!-- All Installed Apps Scope Toggle (Tap to Toggle ON/OFF) -->
+		<page name="lsposed_allapps_list">
+			<fileselector style="fileselector_b">
+				<condition var1="list_font" var2="1"/>
+				<placement x="0" y="%row1_2_y%" w="%screen_w%" h="%fullscreen_list_h%"/>
+				<sort name="0"/>
+				<icon folder="module_icon" file="module_icon"/>
+				<filter folders="0" files="1" nav="0" hidden="0"/>
+				<path name="lsp_allapps_path" default="/tmp/lsposed_allapps/list"/>
+				<data name="lsp_allapps_sel"/>
+				<selection name="lsp_allapps_sel_name"/>
+			</fileselector>
+
+			<fileselector style="fileselector_s">
+				<condition var1="list_font" op="!=" var2="1"/>
+				<placement x="0" y="%row1_2_y%" w="%screen_w%" h="%fullscreen_list_h%"/>
+				<sort name="0"/>
+				<iconsize w="%col1_x_indent%" h="90" padding="25"/>
+				<icon folder="module_icon_small" file="module_icon_small"/>
+				<filter folders="0" files="1" nav="0" hidden="0"/>
+				<path name="lsp_allapps_path" default="/tmp/lsposed_allapps/list"/>
+				<data name="lsp_allapps_sel"/>
+				<selection name="lsp_allapps_sel_name"/>
+			</fileselector>
+
+			<template name="base"/>
+
+			<text style="text_ab_title">
+				<placement x="%col1_x_indent%" y="%ab_bc_y%"/>
+				<text>%lsp_sel_name%</text>
+			</text>
+
+			<text style="caption">
+				<placement x="%gl_text_x%" y="%row1_1_y%"/>
+				<text>{@lsposed_tap_toggle_scope}</text>
+			</text>
+
+			<action>
+				<condition var1="lsp_allapps_sel" op="modified"/>
+				<condition var1="lsp_allapps_sel" op="!=" var2="none"/>
+				<action function="ftls">/sbin/fox_lsposed toggle_app_scope "%lsp_sel_mid%" "%lsp_allapps_sel%"; /sbin/fox_lsposed list_all_apps "%lsp_sel_mid%"</action>
+				<action function="set">lsp_allapps_sel=none</action>
+				<action function="set">lsp_allapps_path=/tmp/lsposed_allapps</action>
+				<action function="set">lsp_allapps_path=/tmp/lsposed_allapps/list</action>
+			</action>
+
+			<template name="gestures"/>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+
+			<action>
+				<touch key="back"/>
+				<action function="page">lsposed_module_actions</action>
+			</action>
+		</page>
+
+		<!-- ==================== Bootloop Rescue & System Info ==================== -->
+		<page name="rescue_menu">
+			<template name="base"/>
+
+			<text style="text_ab_title">
+				<placement x="%col1_x_indent%" y="%ab_bc_y%"/>
+				<text>{@rescue_title}</text>
+			</text>
+
+			<button style="actionbar">
+				<placement x="%ab_btn1_x%" y="%ab_y%" placement="4"/>
+				<action function="ftls">/sbin/fox_rescue info</action>
+			</button>
+
+			<image>
+				<placement x="%ab_btn1_x%" y="%ab_y%" placement="4"/>
+				<image resource="actionbar_reset"/>
+			</image>
+
+			<text style="caption">
+				<placement x="%gl_text_x%" y="%row1_1_y%"/>
+				<text>%rescue_kernel%</text>
+			</text>
+
+			<text style="text_body1">
+				<placement x="%gl_text_x%" y="%row1_2_y%"/>
+				<text>Slot: %rescue_slot%  |  SELinux: %rescue_selinux%  |  %rescue_root_info%</text>
+			</text>
+
+			<text style="text_body2_hl">
+				<placement x="%gl_text_x%" y="%row2_1_y%"/>
+				<text>%rescue_last_msg%</text>
+			</text>
+
+			<listbox style="group_list">
+				<placement x="0" y="%row2_2a_y%" w="%screen_w%" h="%magisk_list_h%"/>
+				<listitem name="{@rescue_bootloop_btn}">
+					<icon res="wrench"/>
+					<action function="page">rescue_confirm_bootloop</action>
+				</listitem>
+				<listitem name="{@rescue_clear_pkg_cache} (%rescue_pkg_cnt%)">
+					<icon res="delete"/>
+					<action function="ftls">/sbin/fox_rescue clear_pkg_cache</action>
+				</listitem>
+				<listitem name="{@rescue_clear_dalvik}">
+					<icon res="delete"/>
+					<action function="ftls">/sbin/fox_rescue clear_dalvik</action>
+				</listitem>
+				<listitem name="{@sukisu_install_zip}">
+					<condition var1="fileexists" var2="/FFiles/KernelSU/KernelSU_Suki_Installer.zip"/>
+					<icon res="archive"/>
+					<action function="set">install_back=rescue_menu</action>
+					<action function="page">mod_sukisu</action>
+				</listitem>
+			</listbox>
+
+			<template name="gestures"/>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+
+			<action>
+				<touch key="back"/>
+				<action function="page">advanced</action>
+			</action>
+		</page>
+
+		<page name="rescue_confirm_bootloop">
+			<template name="base_ex"/>
+
+			<text style="text_ab_title">
+				<placement x="%col1_x_indent%" y="%ab_bc_y%"/>
+				<text>{@rescue_title}</text>
+			</text>
+
+			<text style="text_ab_title">
+				<placement x="%col1_x%" y="%row1_2_y%" placement="2"/>
+				<text>{@rescue_bootloop_btn}</text>
+			</text>
+
+			<text style="text_ab_subtitle">
+				<placement x="%col1_x%" y="%row1_2_y%"/>
+				<text>{@rescue_bootloop_desc}</text>
+			</text>
+
+			<text style="caption">
+				<placement x="%center_x%" y="%slider_text_y%" placement="5"/>
+				<text>{@swipe_to_confirm}</text>
+			</text>
+
+			<slider style="slider_action">
+				<placement x="%center_x%" y="%slider_y%" placement="5"/>
+				<action function="ftls">/sbin/fox_rescue bootloop_rescue</action>
+				<action function="page">rescue_menu</action>
+			</slider>
+
+			<template name="gestures"/>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+
+			<action>
+				<touch key="back"/>
+				<action function="page">rescue_menu</action>
+			</action>
+		</page>
+	</pages>
+</recovery>

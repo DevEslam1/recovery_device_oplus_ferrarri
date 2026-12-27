@@ -1,0 +1,519 @@
+#!/system/bin/sh
+#
+# LSPosed Recovery Manager helper for OrangeFox
+#
+
+KSU_DIR="/data/adb/ksu"
+MOD_DIR="/data/adb/modules"
+LSPD_DIR="/data/adb/lspd"
+LSPD_CFG_DIR="${LSPD_DIR}/config"
+LSPD_DB="${LSPD_CFG_DIR}/modules_config.db"
+LSPD_VERBOSE="${LSPD_CFG_DIR}/verbose_log"
+BACKUP_DIR="/sdcard/Fox/backups/lsposed"
+BACKUP_DB="${BACKUP_DIR}/modules_config.db"
+TMP_DIR="/tmp/lsposed_modules"
+LIST_DIR="${TMP_DIR}/list"
+SCOPE_DIR="/tmp/lsposed_scopes"
+SCOPE_LIST="${SCOPE_DIR}/list"
+ALLAPPS_DIR="/tmp/lsposed_allapps"
+ALLAPPS_LIST="${ALLAPPS_DIR}/list"
+PKGS_LIST="/data/system/packages.list"
+SQLITE="/system/bin/sqlite3"
+AAPT="/sbin/aapt"
+MOUNTED_BY_US=0
+
+ensure_data() {
+	if ! grep -q " /data " /proc/mounts 2>/dev/null; then
+		mount /data 2>/dev/null
+	fi
+}
+
+mount_modules_if_needed() {
+	MOUNTED_BY_US=0
+	if mount | grep -q " ${MOD_DIR} "; then
+		return 0
+	fi
+	if [ -f "${KSU_DIR}/modules_update.img" ]; then
+		mkdir -p "${MOD_DIR}"
+		if mount -t auto "${KSU_DIR}/modules_update.img" "${MOD_DIR}" 2>/dev/null; then
+			MOUNTED_BY_US=1
+			return 0
+		fi
+	elif [ -f "${KSU_DIR}/modules.img" ]; then
+		mkdir -p "${MOD_DIR}"
+		if mount -t auto "${KSU_DIR}/modules.img" "${MOD_DIR}" 2>/dev/null; then
+			MOUNTED_BY_US=1
+			return 0
+		fi
+	fi
+	[ -d "${MOD_DIR}" ] && return 0
+	return 1
+}
+
+unmount_modules_if_needed() {
+	if [ "${MOUNTED_BY_US}" = "1" ]; then
+		umount "${MOD_DIR}" 2>/dev/null
+		MOUNTED_BY_US=0
+	fi
+}
+
+find_lsposed_module() {
+	for candidate in "${MOD_DIR}/zygisk_lsposed" "${MOD_DIR}/zygisk_vector" "${MOD_DIR}/riru_lsposed" "${MOD_DIR}/lsposed" "${MOD_DIR}/vector"; do
+		if [ -d "$candidate" ]; then
+			echo "$candidate"
+			return 0
+		fi
+	done
+	for d in "${MOD_DIR}"/*; do
+		[ -f "$d/module.prop" ] || continue
+		if grep -qiE "^(id|name)=.*(lsposed|vector)" "$d/module.prop" 2>/dev/null; then
+			echo "$d"
+			return 0
+		fi
+	done
+	return 1
+}
+
+update_status() {
+	ensure_data
+
+	fw_found=0
+	fw_enabled=0
+	fw_ver="Not installed"
+	fw_path=""
+
+	if mount_modules_if_needed; then
+		fw_path=$(find_lsposed_module)
+		if [ -n "$fw_path" ] && [ -d "$fw_path" ]; then
+			fw_found=1
+			if [ -f "$fw_path/disable" ]; then
+				fw_enabled=0
+			else
+				fw_enabled=1
+			fi
+			if [ -f "$fw_path/module.prop" ]; then
+				fw_ver=$(grep "^version=" "$fw_path/module.prop" | head -n 1 | cut -d'=' -f2-)
+				[ -z "$fw_ver" ] && fw_ver="Installed"
+			else
+				fw_ver="Installed"
+			fi
+		fi
+		unmount_modules_if_needed
+	fi
+
+	db_ok=0
+	mod_total=0
+	mod_active=0
+	mod_disabled=0
+
+	if [ -f "${LSPD_DB}" ] && [ -x "${SQLITE}" ]; then
+		db_ok=1
+		mod_total=$("${SQLITE}" "${LSPD_DB}" "SELECT COUNT(*) FROM modules;" 2>/dev/null)
+		mod_active=$("${SQLITE}" "${LSPD_DB}" "SELECT COUNT(*) FROM modules WHERE enabled=1;" 2>/dev/null)
+		[ -z "$mod_total" ] && mod_total=0
+		[ -z "$mod_active" ] && mod_active=0
+		mod_disabled=$((mod_total - mod_active))
+	fi
+
+	verbose=0
+	[ -f "${LSPD_VERBOSE}" ] && verbose=1
+
+	backup_exists=0
+	[ -f "${BACKUP_DB}" ] && backup_exists=1
+
+	twrp xset lsp_fw_found="$fw_found"
+	twrp xset lsp_fw_enabled="$fw_enabled"
+	twrp xset lsp_ver="$fw_ver"
+	twrp xset lsp_fw_path="$fw_path"
+	twrp xset lsp_db_ok="$db_ok"
+	twrp xset lsp_mod_total="$mod_total"
+	twrp xset lsp_mod_active="$mod_active"
+	twrp xset lsp_mod_disabled="$mod_disabled"
+	twrp xset lsp_verbose="$verbose"
+	twrp xset lsp_backup_exists="$backup_exists"
+}
+
+toggle_fw() {
+	ensure_data
+	if mount_modules_if_needed; then
+		fw_path=$(find_lsposed_module)
+		if [ -n "$fw_path" ] && [ -d "$fw_path" ]; then
+			if [ -f "$fw_path/disable" ]; then
+				rm -f "$fw_path/disable"
+				twrp xset lsp_last_msg="LSPosed Framework enabled"
+			else
+				touch "$fw_path/disable"
+				twrp xset lsp_last_msg="LSPosed Framework disabled"
+			fi
+		fi
+		unmount_modules_if_needed
+	fi
+	update_status
+}
+
+disable_fw() {
+	ensure_data
+	if mount_modules_if_needed; then
+		fw_path=$(find_lsposed_module)
+		if [ -n "$fw_path" ] && [ -d "$fw_path" ]; then
+			touch "$fw_path/disable"
+		fi
+		unmount_modules_if_needed
+	fi
+}
+
+list_modules() {
+	ensure_data
+	rm -rf "${TMP_DIR}"
+	mkdir -p "${LIST_DIR}"
+
+	if [ ! -f "${LSPD_DB}" ] || [ ! -x "${SQLITE}" ]; then
+		exit 1
+	fi
+
+	"${SQLITE}" -separator '|' "${LSPD_DB}" "SELECT mid, module_pkg_name, apk_path, enabled FROM modules ORDER BY module_pkg_name;" 2>/dev/null | while IFS='|' read -r mid pkg apk enabled; do
+		[ -z "$mid" ] && continue
+		if [ "$enabled" = "1" ]; then
+			prefix="[ON]"
+		else
+			prefix="[OFF]"
+		fi
+
+		label=""
+		if [ -n "$apk" ] && [ -f "$apk" ] && [ -x "${AAPT}" ]; then
+			label=$("${AAPT}" dump badging "$apk" 2>/dev/null | grep -m 1 "application-label:'" | sed "s/.*application-label:'//;s/'$//")
+		fi
+
+		if [ -n "$label" ]; then
+			safe_label=$(echo "$label" | tr '/:*?"<>|' '_' | cut -c1-48)
+			fname="${prefix} ${safe_label} (${pkg})"
+		else
+			fname="${prefix} ${pkg}"
+		fi
+
+		printf "%s|%s|%s|%s|%s\n" "$mid" "$pkg" "$apk" "$enabled" "${label:-$pkg}" > "${LIST_DIR}/${fname}"
+	done
+
+	exit 0
+}
+
+select_module() {
+	sel_file="$1"
+	[ -f "$sel_file" ] || exit 1
+
+	IFS='|' read -r mid pkg apk _old_en label < "$sel_file"
+
+	enabled=0
+	auto_inc=0
+	scope_cnt=0
+	if [ -f "${LSPD_DB}" ] && [ -x "${SQLITE}" ] && [ -n "$mid" ]; then
+		enabled=$("${SQLITE}" "${LSPD_DB}" "SELECT enabled FROM modules WHERE mid=${mid};" 2>/dev/null)
+		auto_inc=$("${SQLITE}" "${LSPD_DB}" "SELECT auto_include FROM modules WHERE mid=${mid};" 2>/dev/null)
+		scope_cnt=$("${SQLITE}" "${LSPD_DB}" "SELECT COUNT(*) FROM scope WHERE mid=${mid};" 2>/dev/null)
+	fi
+	[ -z "$enabled" ] && enabled=0
+	[ -z "$auto_inc" ] && auto_inc=0
+	[ -z "$scope_cnt" ] && scope_cnt=0
+
+	twrp xset lsp_sel_mid="$mid"
+	twrp xset lsp_sel_pkg="$pkg"
+	twrp xset lsp_sel_name="${label:-$pkg}"
+	twrp xset lsp_sel_apk="${apk:-Unknown}"
+	twrp xset lsp_sel_enabled="$enabled"
+	twrp xset lsp_sel_auto_inc="$auto_inc"
+	twrp xset lsp_sel_scope_cnt="$scope_cnt"
+}
+
+toggle_module() {
+	mid="$1"
+	[ -n "$mid" ] || exit 1
+	[ -f "${LSPD_DB}" ] && [ -x "${SQLITE}" ] || exit 1
+
+	cur=$("${SQLITE}" "${LSPD_DB}" "SELECT enabled FROM modules WHERE mid=${mid};" 2>/dev/null)
+	if [ "$cur" = "1" ]; then
+		new_val=0
+	else
+		new_val=1
+	fi
+
+	"${SQLITE}" "${LSPD_DB}" "UPDATE modules SET enabled=${new_val} WHERE mid=${mid};" 2>/dev/null
+	twrp xset lsp_sel_enabled="$new_val"
+	update_status
+	list_modules
+}
+
+disable_all() {
+	ensure_data
+	if [ -f "${LSPD_DB}" ] && [ -x "${SQLITE}" ]; then
+		"${SQLITE}" "${LSPD_DB}" "UPDATE modules SET enabled=0;" 2>/dev/null
+	fi
+	twrp xset lsp_last_msg="All LSPosed modules disabled"
+	update_status
+}
+
+enable_all() {
+	ensure_data
+	if [ -f "${LSPD_DB}" ] && [ -x "${SQLITE}" ]; then
+		"${SQLITE}" "${LSPD_DB}" "UPDATE modules SET enabled=1;" 2>/dev/null
+	fi
+	twrp xset lsp_last_msg="All LSPosed modules enabled"
+	update_status
+}
+
+backup_config() {
+	ensure_data
+	if [ ! -f "${LSPD_DB}" ]; then
+		twrp xset lsp_last_msg="LSPosed DB not found"
+		exit 1
+	fi
+	mkdir -p "${BACKUP_DIR}"
+	if [ -x "${SQLITE}" ]; then
+		"${SQLITE}" "${LSPD_DB}" "PRAGMA wal_checkpoint(TRUNCATE);" 2>/dev/null
+	fi
+	ts=$(date +%Y%m%d_%H%M%S 2>/dev/null)
+	[ -z "$ts" ] && ts="backup"
+	if cp -f "${LSPD_DB}" "${BACKUP_DB}" 2>/dev/null; then
+		cp -f "${LSPD_DB}" "${BACKUP_DIR}/modules_config_${ts}.db" 2>/dev/null
+		twrp xset lsp_last_msg="Config backed up to /sdcard/Fox/backups/lsposed"
+	else
+		twrp xset lsp_last_msg="Backup failed"
+	fi
+	update_status
+}
+
+restore_config() {
+	ensure_data
+	if [ ! -f "${BACKUP_DB}" ]; then
+		twrp xset lsp_last_msg="No config backup found"
+		exit 1
+	fi
+	mkdir -p "${LSPD_CFG_DIR}"
+	rm -f "${LSPD_DB}-wal" "${LSPD_DB}-shm" 2>/dev/null
+	if cp -f "${BACKUP_DB}" "${LSPD_DB}" 2>/dev/null; then
+		chmod 0600 "${LSPD_DB}" 2>/dev/null
+		twrp xset lsp_last_msg="LSPosed config restored!"
+	else
+		twrp xset lsp_last_msg="Restore failed"
+	fi
+	update_status
+}
+
+toggle_verbose() {
+	ensure_data
+	mkdir -p "${LSPD_CFG_DIR}"
+	if [ -f "${LSPD_VERBOSE}" ]; then
+		rm -f "${LSPD_VERBOSE}"
+		twrp xset lsp_last_msg="Verbose logging disabled"
+	else
+		touch "${LSPD_VERBOSE}"
+		twrp xset lsp_last_msg="Verbose logging enabled"
+	fi
+	update_status
+}
+
+copy_logs() {
+	ensure_data
+	ts=$(date +%Y%m%d_%H%M%S 2>/dev/null)
+	[ -z "$ts" ] && ts="latest"
+	dest="/sdcard/Fox/logs/lsposed_${ts}"
+	mkdir -p "$dest"
+	[ -d "${LSPD_DIR}/log" ] && cp -r "${LSPD_DIR}/log" "$dest/"
+	[ -d "${LSPD_DIR}/log.old" ] && cp -r "${LSPD_DIR}/log.old" "$dest/"
+	twrp xset lsp_log_dest="$dest"
+	twrp xset lsp_last_msg="Logs copied to ${dest}"
+}
+
+clear_logs() {
+	ensure_data
+	rm -rf "${LSPD_DIR}/log"/* "${LSPD_DIR}/log.old"/* 2>/dev/null
+	twrp xset lsp_last_msg="LSPosed logs cleared"
+}
+
+cleanup() {
+	rm -rf "${TMP_DIR}" "${SCOPE_DIR}" "${ALLAPPS_DIR}"
+}
+
+list_scopes() {
+	mid="$1"
+	ensure_data
+	rm -rf "${SCOPE_DIR}"
+	mkdir -p "${SCOPE_LIST}"
+	[ -n "$mid" ] && [ -f "${LSPD_DB}" ] && [ -x "${SQLITE}" ] || exit 1
+
+	"${SQLITE}" -separator '|' "${LSPD_DB}" "SELECT app_pkg_name, user_id FROM scope WHERE mid=${mid} ORDER BY app_pkg_name;" 2>/dev/null | while IFS='|' read -r pkg uid; do
+		[ -z "$pkg" ] && continue
+		if [ "$uid" = "0" ]; then
+			fname="[ON] ${pkg}"
+		else
+			fname="[ON] ${pkg} (u${uid})"
+		fi
+		printf "%s|%s|%s\n" "$mid" "$pkg" "$uid" > "${SCOPE_LIST}/${fname}"
+	done
+	exit 0
+}
+
+remove_scope() {
+	sel_file="$1"
+	[ -f "$sel_file" ] || exit 1
+	IFS='|' read -r mid pkg uid < "$sel_file"
+	[ -n "$mid" ] && [ -n "$pkg" ] && [ -n "$uid" ] || exit 1
+	"${SQLITE}" "${LSPD_DB}" "DELETE FROM scope WHERE mid=${mid} AND app_pkg_name='${pkg}' AND user_id=${uid};" 2>/dev/null
+	cnt=$("${SQLITE}" "${LSPD_DB}" "SELECT COUNT(*) FROM scope WHERE mid=${mid};" 2>/dev/null)
+	twrp xset lsp_sel_scope_cnt="${cnt:-0}"
+	exit 0
+}
+
+list_all_apps() {
+	mid="$1"
+	ensure_data
+	rm -rf "${ALLAPPS_DIR}"
+	mkdir -p "${ALLAPPS_LIST}"
+	[ -n "$mid" ] && [ -f "${LSPD_DB}" ] && [ -x "${SQLITE}" ] || exit 1
+
+	"${SQLITE}" "${LSPD_DB}" "SELECT app_pkg_name FROM scope WHERE mid=${mid} AND user_id=0;" 2>/dev/null > "${ALLAPPS_DIR}/scoped.txt"
+
+	{
+		echo "system"
+		if [ -f "${PKGS_LIST}" ]; then
+			awk '{print $1}' "${PKGS_LIST}"
+		fi
+		cat "${ALLAPPS_DIR}/scoped.txt"
+	} | sort -u > "${ALLAPPS_DIR}/pkgs.txt"
+
+	awk -v dir="${ALLAPPS_LIST}" '
+		NR==FNR { scoped[$0]=1; next }
+		NF>0 {
+			prefix = ($0 in scoped) ? "[+] " : "[-] "
+			f = dir "/" prefix $0
+			printf "" > f
+			close(f)
+		}
+	' "${ALLAPPS_DIR}/scoped.txt" "${ALLAPPS_DIR}/pkgs.txt"
+	exit 0
+}
+
+toggle_app_scope() {
+	mid="$1"
+	sel_file="$2"
+	[ -n "$mid" ] && [ -n "$sel_file" ] || exit 1
+	[ -f "${LSPD_DB}" ] && [ -x "${SQLITE}" ] || exit 1
+
+	base=$(basename "$sel_file")
+	pkg="${base#\[+\] }"
+	pkg="${pkg#\[-\] }"
+	pkg="${pkg#\[ON\] }"
+	pkg="${pkg#\[OFF\] }"
+	[ -n "$pkg" ] || exit 1
+
+	exists=$("${SQLITE}" "${LSPD_DB}" "SELECT COUNT(*) FROM scope WHERE mid=${mid} AND app_pkg_name='${pkg}' AND user_id=0;" 2>/dev/null)
+	if [ "$exists" = "0" ] || [ -z "$exists" ]; then
+		"${SQLITE}" "${LSPD_DB}" "INSERT OR IGNORE INTO scope (mid, app_pkg_name, user_id) VALUES (${mid}, '${pkg}', 0);" 2>/dev/null
+	else
+		"${SQLITE}" "${LSPD_DB}" "DELETE FROM scope WHERE mid=${mid} AND app_pkg_name='${pkg}' AND user_id=0;" 2>/dev/null
+	fi
+
+	cnt=$("${SQLITE}" "${LSPD_DB}" "SELECT COUNT(*) FROM scope WHERE mid=${mid};" 2>/dev/null)
+	twrp xset lsp_sel_scope_cnt="${cnt:-0}"
+	exit 0
+}
+
+clear_scopes() {
+	mid="$1"
+	[ -n "$mid" ] && [ -f "${LSPD_DB}" ] && [ -x "${SQLITE}" ] || exit 1
+	"${SQLITE}" "${LSPD_DB}" "DELETE FROM scope WHERE mid=${mid};" 2>/dev/null
+	twrp xset lsp_sel_scope_cnt="0"
+	exit 0
+}
+
+toggle_auto_include() {
+	mid="$1"
+	[ -n "$mid" ] && [ -f "${LSPD_DB}" ] && [ -x "${SQLITE}" ] || exit 1
+	cur=$("${SQLITE}" "${LSPD_DB}" "SELECT auto_include FROM modules WHERE mid=${mid};" 2>/dev/null)
+	if [ "$cur" = "1" ]; then
+		new_val=0
+	else
+		new_val=1
+	fi
+	"${SQLITE}" "${LSPD_DB}" "UPDATE modules SET auto_include=${new_val} WHERE mid=${mid};" 2>/dev/null
+	twrp xset lsp_sel_auto_inc="$new_val"
+	exit 0
+}
+
+clear_module_configs() {
+	pkg="$1"
+	[ -n "$pkg" ] && [ -f "${LSPD_DB}" ] && [ -x "${SQLITE}" ] || exit 1
+	"${SQLITE}" "${LSPD_DB}" "DELETE FROM configs WHERE module_pkg_name='${pkg}';" 2>/dev/null
+	exit 0
+}
+
+case "$1" in
+	status)
+		twrp xset lsp_last_msg=""
+		update_status
+		;;
+	toggle_fw)
+		toggle_fw
+		;;
+	disable_fw)
+		disable_fw
+		;;
+	list_modules)
+		list_modules
+		;;
+	select_module)
+		select_module "$2"
+		;;
+	toggle_module)
+		toggle_module "$2"
+		;;
+	disable_all)
+		disable_all
+		;;
+	enable_all)
+		enable_all
+		;;
+	backup_config)
+		backup_config
+		;;
+	restore_config)
+		restore_config
+		;;
+	toggle_verbose)
+		toggle_verbose
+		;;
+	copy_logs)
+		copy_logs
+		;;
+	clear_logs)
+		clear_logs
+		;;
+	cleanup)
+		cleanup
+		;;
+	list_scopes)
+		list_scopes "$2"
+		;;
+	remove_scope)
+		remove_scope "$2"
+		;;
+	list_all_apps)
+		list_all_apps "$2"
+		;;
+	toggle_app_scope)
+		toggle_app_scope "$2" "$3"
+		;;
+	clear_scopes)
+		clear_scopes "$2"
+		;;
+	toggle_auto_include)
+		toggle_auto_include "$2"
+		;;
+	clear_module_configs)
+		clear_module_configs "$2"
+		;;
+	*)
+		update_status
+		;;
+esac
+
+exit 0

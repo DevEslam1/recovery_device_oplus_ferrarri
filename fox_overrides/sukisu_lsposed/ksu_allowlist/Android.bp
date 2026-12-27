@@ -1,0 +1,10 @@
+cc_binary {
+    name: "ksu_allowlist",
+    recovery: true,
+    srcs: ["ksu_allowlist.c"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
